@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Тест: Как хорошо ты меня знаешь?</title>
+    <style>
+        body { font-family: sans-serif; background: #f0f2f5; display: flex; justify-content: center; padding: 20px; }
+        .card { background: white; padding: 20px; border-radius: 15px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); width: 100%; max-width: 500px; }
+        h2 { color: #333; text-align: center; }
+        .question { margin-bottom: 20px; border-bottom: 1px solid #eee; padding-bottom: 10px; }
+        .options button { display: block; width: 100%; margin: 5px 0; padding: 10px; border: 1px solid #ddd; border-radius: 8px; cursor: pointer; transition: 0.3s; background: #fff; }
+        .options button:hover { background: #e7f3ff; }
+        .options button.selected { background: #007bff; color: white; border-color: #0056b3; }
+        .hidden { display: none; }
+        #share-section { text-align: center; word-break: break-all; }
+        input { width: 100%; padding: 10px; margin-top: 10px; box-sizing: border-box; }
+        .btn-main { background: #28a745; color: white; border: none; padding: 15px; width: 100%; border-radius: 8px; font-size: 16px; cursor: pointer; margin-top: 10px; }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <div id="setup-screen">
+        <h2>Создай свой тест</h2>
+        <p>Выбери правильные ответы о себе:</p>
+        <div id="questions-setup"></div>
+        <button class="btn-main" onclick="generateLink()">Создать ссылку для друга</button>
+    </div>
+
+    <div id="share-section" class="hidden">
+        <h2>Тест готов!</h2>
+        <p>Скопируй ссылку и отправь другу:</p>
+        <input type="text" id="link-output" readonly>
+        <button class="btn-main" onclick="copyLink()">Копировать ссылку</button>
+    </div>
+
+    <div id="quiz-screen" class="hidden">
+        <h2 id="quiz-title">Как хорошо ты меня знаешь?</h2>
+        <div id="questions-quiz"></div>
+        <button class="btn-main" onclick="checkResults()">Узнать результат</button>
+    </div>
+
+    <div id="result-screen" class="hidden">
+        <h2>Результат</h2>
+        <p id="score-text" style="font-size: 24px; text-align: center;"></p>
+        <button class="btn-main" onclick="location.href=location.pathname">Создать свой тест</button>
+    </div>
+</div>
+
+<script>
+    const questionsData = [
+        { q: "Моя любимая еда?", a: ["Пицца", "Роллы", "Плов", "Суп"] },
+        { q: "Мой любимый цвет?", a: ["Красный", "Синий", "Черный", "Зеленый"] },
+        { q: "Что я выберу?", a: ["Кино дома", "Прогулка", "Вечеринка", "Сон"] },
+        { q: "Мое любимое время года?", a: ["Зима", "Весна", "Лето", "Осень"] },
+        { q: "Какое животное мне ближе?", a: ["Кот", "Собака", "Енот", "Птица"] },
+        { q: "Любимый напиток?", a: ["Кофе", "Чай", "Газировка", "Сок"] },
+        { q: "Куда бы я отправился?", a: ["Горы", "Море", "Лес", "Другой город"] },
+        { q: "Мой стиль музыки?", a: ["Рок", "Поп", "Рэп", "Классика"] },
+        { q: "Я больше люблю...", a: ["Сладкое", "Соленое", "Острое", "Кислое"] },
+        { q: "Главное в людях для меня?", a: ["Честность", "Юмор", "Ум", "Доброта"] }
+    ];
+
+    let userAnswers = new Array(questionsData.length).fill(null);
+
+    // Инициализация создания теста
+    function initSetup() {
+        const container = document.getElementById('questions-setup');
+        questionsData.forEach((item, qIdx) => {
+            let html = `<div class="question"><p><b>${qIdx + 1}. ${item.q}</b></p><div class="options">`;
+            item.a.forEach((ans, aIdx) => {
+                html += `<button id="btn-${qIdx}-${aIdx}" onclick="selectAnswer(${qIdx}, ${aIdx})">${ans}</button>`;
+            });
+            html += `</div></div>`;
+            container.innerHTML += html;
+        });
+    }
+
+    function selectAnswer(qIdx, aIdx) {
+        questionsData[qIdx].a.forEach((_, i) => {
+            document.getElementById(`btn-${qIdx}-${i}`).classList.remove('selected');
+        });
+        document.getElementById(`btn-${qIdx}-${aIdx}`).classList.add('selected');
+        userAnswers[qIdx] = aIdx;
+    }
+
+    function generateLink() {
+        if (userAnswers.includes(null)) return alert("Ответь на все вопросы!");
+        const code = btoa(userAnswers.join(',')); // Кодируем ответы в Base64
+        const link = window.location.origin + window.location.pathname + '?answers=' + code;
+        document.getElementById('setup-screen').classList.add('hidden');
+        document.getElementById('share-section').classList.remove('hidden');
+        document.getElementById('link-output').value = link;
+    }
+
+    function copyLink() {
+        const input = document.getElementById('link-output');
+        input.select();
+        document.execCommand('copy');
+        alert("Ссылка скопирована!");
+    }
+
+    // Режим прохождения другом
+    function initQuiz(answersCode) {
+        const correctAnswers = atob(answersCode).split(',').map(Number);
+        document.getElementById('setup-screen').classList.add('hidden');
+        document.getElementById('quiz-screen').classList.remove('hidden');
+
+        const container = document.getElementById('questions-quiz');
+        questionsData.forEach((item, qIdx) => {
+            let html = `<div class="question"><p><b>${item.q}</b></p><div class="options">`;
+            item.a.forEach((ans, aIdx) => {
+                html += `<button class="quiz-opt-${qIdx}" onclick="selectQuizAns(${qIdx}, ${aIdx})">${ans}</button>`;
+            });
+            html += `</div></div>`;
+            container.innerHTML += html;
+        });
+
+        window.currentCorrect = correctAnswers;
+        window.friendAnswers = new Array(questionsData.length).fill(null);
+    }
+
+    function selectQuizAns(qIdx, aIdx) {
+        document.querySelectorAll(`.quiz-opt-${qIdx}`).forEach(btn => btn.classList.remove('selected'));
+        event.target.classList.add('selected');
+        window.friendAnswers[qIdx] = aIdx;
+    }
+
+    function checkResults() {
+        if (window.friendAnswers.includes(null)) return alert("Ответь на все вопросы!");
+        let score = 0;
+        window.friendAnswers.forEach((ans, i) => {
+            if (ans === window.currentCorrect[i]) score++;
+        });
+        document.getElementById('quiz-screen').classList.add('hidden');
+        document.getElementById('result-screen').classList.remove('hidden');
+        document.getElementById('score-text').innerText = `Твой результат: ${score} из ${questionsData.length}`;
+    }
+
+    // Проверка URL при загрузке
+    const params = new URLSearchParams(window.location.search);
+    if (params.has('answers')) {
+        initQuiz(params.get('answers'));
+    } else {
+        initSetup();
+    }
+</script>
+
+</body>
+</html>
